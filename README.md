@@ -91,3 +91,7 @@ KHOME=/tmp/h KCWD=/tmp/p python3 test/drive.py script.json   # drive the TUI in 
 
 > **Note:** keyuser can run arbitrary commands and modify files with your user's permissions.
 > Use **manual** mode on projects you don't fully trust.
+
+---
+
+If this repo gets 10 stars, I'll update it.
