@@ -1,0 +1,10 @@
+{
+  "name": "keyuser",
+  "version": "1.0.0",
+  "description": "A Claude Code-style terminal coding agent that runs on your own API key (Anthropic, OpenAI, OpenRouter, Gemini, Groq, DeepSeek, xAI or any OpenAI-compatible endpoint).",
+  "type": "module",
+  "bin": { "keyuser": "bin/keyuser.js" },
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node bin/keyuser.js", "test": "node test/run.mjs" },
+  "license": "MIT"
+}

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { diffLines, countChanges } from '../src/diff.js';
+import { globToRegex, matcher } from '../src/files.js';
+import { TOOLS, toolByName, isDangerous, isReadOnlyCommand, commandPrefix } from '../src/tools.js';
+import { detectProvider } from '../src/config.js';
+
+assert.deepEqual(countChanges(diffLines(['a', 'b', 'c'], ['a', 'x', 'c'])), { add: 1, del: 1 });
+assert.ok(globToRegex('src/**/*.js').test('src/a/b/c.js') && globToRegex('src/**/*.js').test('src/c.js'));
+assert.ok(matcher('*.md')('docs/readme.md') && !matcher('*.md')('docs/readme.txt'));
+assert.equal(detectProvider('claude-x', 'k'), 'anthropic');
+assert.equal(detectProvider('gpt-4.1', 'sk-or-1'), 'openrouter');
+assert.equal(detectProvider('gpt-4.1', 'sk-1'), 'openai');
+assert.ok(isDangerous('rm -rf /') && !isDangerous('rm -rf dist'));
+assert.ok(isReadOnlyCommand('git status') && !isReadOnlyCommand('ls; rm x'));
+assert.equal(commandPrefix('npm test -- -u'), 'npm test');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ku-'));
+const ctx = { cwd: dir, readFiles: new Map(), signal: new AbortController().signal };
+const t = (n, a) => toolByName(n).run(a, ctx);
+let r = await t('write_file', { path: 'a/b.txt', content: 'one\ntwo\nthree\n' });
+assert.match(r.summary, /Wrote a\/b.txt \(3 lines\)/);
+ctx.readFiles.clear();
+r = await t('edit_file', { path: 'a/b.txt', old_string: 'two', new_string: '2' });
+assert.ok(r.isError, 'edit before read must fail');
+r = await t('read_file', { path: 'a/b.txt' });
+assert.match(r.content, /\t two|\ttwo/);
+r = await t('edit_file', { path: 'a/b.txt', old_string: 'two', new_string: '2' });
+assert.ok(!r.isError); assert.equal(fs.readFileSync(path.join(dir, 'a/b.txt'), 'utf8'), 'one\n2\nthree\n');
+r = await t('edit_file', { path: 'a/b.txt', old_string: 'zzz', new_string: 'q' });
+assert.ok(r.isError);
+r = await t('grep', { pattern: 'thr', path: '.' }); assert.match(r.content, /a\/b.txt:3:three/);
+r = await t('glob', { pattern: '**/*.txt' }); assert.match(r.content, /a\/b.txt/);
+r = await t('bash', { command: 'echo hi && exit 3' }); assert.ok(r.isError); assert.match(r.content, /hi[\s\S]*exit code 3/);
+r = await t('list_dir', { path: 'a' }); assert.match(r.content, /b.txt/);
+console.log('all tests passed');
